@@ -1104,6 +1104,19 @@ definitions:
           and not measured yet, or their size couldn't be read.
         type: integer
     type: object
+  OperatorAPIKey:
+    properties:
+      id:
+        type: integer
+      key:
+        type: string
+      name:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
   OperatorBounceWebhooks:
     properties:
       enabled:
@@ -1346,6 +1359,33 @@ definitions:
       validations:
         type: integer
     type: object
+  OperatorWebhookEndpoint:
+    properties:
+      events:
+        items:
+          type: string
+        type: array
+      id:
+        type: integer
+      secret:
+        type: string
+      url:
+        type: string
+    type: object
+  OptinEmail:
+    properties:
+      button:
+        type: string
+      heading:
+        type: string
+      message:
+        description: |-
+          Message replaces the greeting and introduction above the lists. A
+          blank line starts a new paragraph.
+        type: string
+      subject:
+        type: string
+    type: object
   OptinPending:
     properties:
       due:
@@ -1546,6 +1586,11 @@ definitions:
         type: boolean
       root_url:
         type: string
+      root_url_editable:
+        description: |-
+          RootURLEditable is whether Settings can change the root URL: only
+          without multi-tenancy, where the platform doesn't set it.
+        type: boolean
       scrub_enabled:
         type: boolean
       update:
@@ -1602,6 +1647,12 @@ definitions:
         items:
           type: string
         type: array
+      app.optin_email:
+        allOf:
+        - $ref: '#/definitions/OptinEmail'
+        description: |-
+          OptinEmail is the workspace's own wording for the opt-in confirmation
+          e-mail.
       app.root_url:
         type: string
       app.send_optin_confirmation:
@@ -2113,6 +2164,8 @@ definitions:
           type: integer
         type: array
       recipient:
+        type: string
+      reference:
         type: string
       sender:
         type: string
@@ -5732,6 +5785,91 @@ paths:
       summary: Get a tenant's activity log (Operator API)
       tags:
       - operator
+  /api/operator/tenants/{id}/api-keys:
+    post:
+      consumes:
+      - application/json
+      description: Fork-only, off by default (see [operator] config). Requires the
+        Operator API bearer token. Same name and scope rules as the workspace's own
+        API keys. `key` is the full credential (`name:lnk_live_…`) and is returned
+        only once.
+      operationId: createOperatorTenantAPIKey
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Key name and scopes
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/APIKeyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/OperatorAPIKey'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "409":
+          description: A key has this name
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Create a tenant's API key (Operator API)
+      tags:
+      - operator
+  /api/operator/tenants/{id}/api-keys/{keyId}:
+    delete:
+      description: Fork-only, off by default (see [operator] config). Requires the
+        Operator API bearer token.
+      operationId: deleteOperatorTenantAPIKey
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Key ID
+        in: path
+        name: keyId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cmd.okResp'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Delete a tenant's API key (Operator API)
+      tags:
+      - operator
   /api/operator/tenants/{id}/bounce-webhooks:
     put:
       consumes:
@@ -6288,6 +6426,134 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a tenant's metered usage (Operator API)
+      tags:
+      - operator
+  /api/operator/tenants/{id}/webhooks:
+    post:
+      consumes:
+      - application/json
+      description: Fork-only, off by default (see [operator] config). Requires the
+        Operator API bearer token. Same URL and event rules as the workspace's own
+        endpoints. `secret` (`whsec_…`) signs deliveries and is returned only once
+        here.
+      operationId: createOperatorTenantWebhook
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Endpoint
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/WebhookEndpointRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/OperatorWebhookEndpoint'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Add a tenant's webhook endpoint (Operator API)
+      tags:
+      - operator
+  /api/operator/tenants/{id}/webhooks/{whId}:
+    delete:
+      description: Fork-only, off by default (see [operator] config). Requires the
+        Operator API bearer token. Removes its delivery history too.
+      operationId: deleteOperatorTenantWebhook
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Endpoint ID
+        in: path
+        name: whId
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/cmd.okResp'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Delete a tenant's webhook endpoint (Operator API)
+      tags:
+      - operator
+    put:
+      consumes:
+      - application/json
+      description: Fork-only, off by default (see [operator] config). Requires the
+        Operator API bearer token. Keeps the endpoint's secret.
+      operationId: updateOperatorTenantWebhook
+      parameters:
+      - description: Tenant ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Endpoint ID
+        in: path
+        name: whId
+        required: true
+        type: integer
+      - description: Endpoint
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/WebhookEndpointRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/WebhookEndpoint'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/echo.HTTPError'
+      security:
+      - BearerAuth: []
+      summary: Update a tenant's webhook endpoint (Operator API)
       tags:
       - operator
   /api/operator/usage:
